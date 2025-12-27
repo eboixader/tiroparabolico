@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desafío de Tiro Parabólico</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Librerías para PDF y QR -->
+    <script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        #court-container {
+            background-color: #f97316; /* Tono madera de cancha */
+            background-image: linear-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+                              linear-gradient(90deg, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+            background-size: 20px 20px;
+            border: 2px solid #6b7280;
+            border-radius: 0.5rem;
+        }
+        #ball {
+            position: absolute;
+            width: 20px;
+            height: 20px;
+            background-color: #ea580c;
+            border-radius: 50%;
+            box-shadow: inset -5px -5px 5px rgba(0,0,0,0.2);
+            z-index: 10;
+        }
+        #hoop {
+            position: absolute;
+            box-sizing: border-box;
+        }
+        #hoop .backboard {
+            position: absolute;
+            width: 6px;
+            height: 80px;
+            background-color: rgba(255,255,255,0.7);
+            border: 2px solid #9ca3af;
+            right: -8px;
+            bottom: 0;
+        }
+        #hoop .rim {
+            position: absolute;
+            width: 60px;
+            height: 20px;
+            border: 4px solid #ef4444;
+            border-top: none;
+            border-radius: 0 0 15px 15px;
+            bottom: -4px;
+            right: 0;
+        }
+        #player {
+            position: absolute;
+            width: 40px;
+            height: 110px;
+            bottom: 0;
+        }
+        #three-point-line {
+            position: absolute;
+            bottom: 0;
+            width: 1px;
+            height: 100%;
+            border-left: 3px dashed rgba(255, 255, 255, 0.5);
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white flex items-center justify-center min-h-screen p-4">
+
+    <!-- Modal para introducir el nombre -->
+    <div id="name-modal" class="w-full max-w-md bg-gray-800 rounded-2xl shadow-2xl p-8 text-center">
+        <h1 class="text-3xl font-bold text-cyan-400 mb-4">¡Bienvenido/a al Desafío de Triple!</h1>
+        <p class="text-gray-400 mb-6">Introduce tu nombre para empezar a lanzar:</p>
+        <input type="text" id="name-input" placeholder="Nombre del Jugador/a" class="w-full bg-gray-900 border border-gray-600 rounded-md px-4 py-3 mb-6 focus:outline-none focus:ring-2 focus:ring-cyan-400 text-center text-lg">
+        <button id="start-button" class="w-full bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-3 px-8 rounded-lg transition-transform transform hover:scale-105 shadow-lg">
+            ¡A la cancha!
+        </button>
+    </div>
+
+    <!-- Contenedor principal de la aplicación -->
+    <div id="app-container" class="w-full max-w-5xl bg-gray-800 rounded-2xl shadow-2xl p-6 md:p-8 space-y-6 hidden">
+        
+        <div class="text-center md:flex justify-between items-center">
+            <div>
+                <h1 class="text-3xl md:text-4xl font-bold text-cyan-400">Desafío de Tiro Parabólico</h1>
+                <p id="welcome-message" class="text-gray-400 mt-2">Calcula la velocidad y encesta.</p>
+            </div>
+            <div class="mt-4 md:mt-0">
+                <h2 class="text-2xl font-bold text-amber-400">PUNTUACIÓN: <span id="score-val">0</span></h2>
+            </div>
+        </div>
+
+        <!-- Área de Simulación -->
+        <div id="court-container" class="w-full h-80 relative overflow-x-auto">
+            <div id="court" class="h-full relative">
+                <div id="player">
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 275" fill="#4f46e5"><path d="M50 0 A 25 25 0 1 1 50 50 A 25 25 0 1 1 50 0 Z M 40 70 L 60 70 L 60 170 L 75 275 L 25 275 L 40 170 Z"></path></svg>
+                </div>
+                <div id="hoop">
+                    <div class="backboard"></div>
+                    <div class="rim"></div>
+                </div>
+                <div id="ball"></div>
+                <div id="three-point-line"></div>
+            </div>
+        </div>
+
+        <!-- Panel de Control -->
+        <div class="grid md:grid-cols-2 gap-6">
+            <div class="bg-gray-700 rounded-lg p-6">
+                <h2 id="mission-title" class="text-xl font-bold mb-4 text-cyan-300">🏀 Datos del Lanzamiento</h2>
+                <div id="problem-text" class="space-y-2 text-gray-300">
+                    <p>Distancia a la canasta (x): <span id="distance-val" class="font-mono font-bold text-yellow-300"></span> m</p>
+                    <p id="angle-p">Ángulo de tiro (θ): <span id="angle-val" class="font-mono font-bold text-yellow-300"></span> °</p>
+                    <p id="velocity-p">Velocidad inicial (v₀): <span id="velocity-val" class="font-mono font-bold text-yellow-300"></span> m/s</p>
+                    <p>Altura inicial (y₀): <span id="height-val" class="font-mono font-bold text-yellow-300"></span> m</p>
+                    <p>Altura de la canasta (y): <span id="hoop-height-val" class="font-mono font-bold text-yellow-300"></span> m</p>
+                </div>
+                 <p id="question-text" class="text-gray-200 font-semibold mt-4 mb-2">Pregunta...</p>
+                <input type="number" id="user-input" placeholder="Introduce tu cálculo" class="w-full bg-gray-900 border border-gray-600 rounded-md px-3 py-2 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+            </div>
+            <div class="bg-gray-700 rounded-lg p-6 flex flex-col justify-between">
+                <div>
+                    <h2 class="text-xl font-bold mb-4 text-cyan-300">📢 Resultado</h2>
+                    <div id="message-box" class="text-center font-bold p-3 rounded-md h-24 flex items-center justify-center">
+                        <p>Calcula y pulsa "Lanzar".</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Botones de Acción -->
+        <div class="flex flex-col sm:flex-row justify-center items-center gap-4 pt-4">
+            <button id="check-button" class="w-full sm:w-auto bg-cyan-500 hover:bg-cyan-600 text-white font-bold py-3 px-8 rounded-lg transition-transform transform hover:scale-105 shadow-lg">Lanzar</button>
+            <button id="reset-button" class="w-full sm:w-auto bg-gray-600 hover:bg-gray-500 text-white font-bold py-3 px-8 rounded-lg transition-transform transform hover:scale-105">Nuevo Desafío</button>
+            <button id="report-button" class="w-full sm:w-auto bg-teal-600 hover:bg-teal-500 text-white font-bold py-3 px-8 rounded-lg transition-transform transform hover:scale-105">Generar Informe</button>
+        </div>
+    </div>
+
+    <script>
+        // Encapsulamos en una función autoejecutable (IIFE) para evitar SyntaxError por re-declaración de constantes globales como 'G'
+        (function() {
+            // --- CONFIGURACIÓN Y CONSTANTES ---
+            const G = 9.81;
+            const PLAYER_HEIGHT = 1.8;
+            const HOOP_HEIGHT = 3.05;
+            const HOOP_DIAMETER = 0.45;
+            const THREE_POINT_LINE = 6.75;
+            const PIXELS_PER_METER = 60; 
+            
+            // --- ELEMENTOS DEL DOM ---
+            const nameModal = document.getElementById('name-modal');
+            const nameInput = document.getElementById('name-input');
+            const startButton = document.getElementById('start-button');
+            const appContainer = document.getElementById('app-container');
+            const welcomeMessage = document.getElementById('welcome-message');
+            const courtContainer = document.getElementById('court-container');
+            const court = document.getElementById('court');
+            const player = document.getElementById('player');
+            const hoop = document.getElementById('hoop');
+            const ball = document.getElementById('ball');
+            const threePointLine = document.getElementById('three-point-line');
+            const distanceVal = document.getElementById('distance-val');
+            const angleVal = document.getElementById('angle-val');
+            const velocityVal = document.getElementById('velocity-val');
+            const heightVal = document.getElementById('height-val');
+            const hoopHeightVal = document.getElementById('hoop-height-val');
+            const userInput = document.getElementById('user-input');
+            const messageBox = document.getElementById('message-box');
+            const checkButton = document.getElementById('check-button');
+            const resetButton = document.getElementById('reset-button');
+            const reportButton = document.getElementById('report-button');
+            const questionText = document.getElementById('question-text');
+            const velocityP = document.getElementById('velocity-p');
+            const angleP = document.getElementById('angle-p');
+            const scoreVal = document.getElementById('score-val');
+
+            // --- ESTADO DE LA APLICACIÓN ---
+            let studentName, x_distance, problem_angle, problem_v0, correctAnswer, missionType, score;
+            let animationFrameId = null;
+            let isSimulating = false;
+            let missionHistory = [];
+
+            // --- LÓGICA DE FÍSICA Y SIMULACIÓN ---
+            function calculateVelocity(x, y, y0, angle_rad) {
+                const tan_theta = Math.tan(angle_rad);
+                const cos_theta = Math.cos(angle_rad);
+                const numerator = G * x * x;
+                const denominator = 2 * cos_theta * cos_theta * (x * tan_theta + y0 - y);
+                if (denominator <= 0) return null;
+                return Math.sqrt(numerator / denominator);
+            }
+
+            function calculateAngle(x, y, y0, v0) {
+                const v0_sq = v0 * v0;
+                const term = (v0_sq * v0_sq) - G * (G * x * x + 2 * (y - y0) * v0_sq);
+                if (term < 0) return null;
+                const sqrt_term = Math.sqrt(term);
+                const tan_theta1 = (v0_sq + sqrt_term) / (G * x);
+                const tan_theta2 = (v0_sq - sqrt_term) / (G * x);
+                const angle1 = Math.atan(tan_theta1) * 180 / Math.PI;
+                const angle2 = Math.atan(tan_theta2) * 180 / Math.PI;
+                return [angle2, angle1];
+            }
+
+            function runSimulation() {
+                if (isSimulating) return;
+                const user_answer = parseFloat(userInput.value);
+                if (isNaN(user_answer) || (missionType === 'velocity' && user_answer <= 0)) {
+                    messageBox.innerHTML = '<p>Introduce un valor numérico válido.</p>';
+                    return;
+                }
+
+                isSimulating = true;
+                checkButton.disabled = true;
+                resetButton.disabled = true;
+                reportButton.disabled = true;
+                messageBox.innerHTML = '<p>Lanzando...</p>';
+
+                const launch_v0 = missionType === 'velocity' ? user_answer : problem_v0;
+                const launch_angle_deg = missionType === 'angle' ? user_answer : problem_angle;
+                const launch_angle_rad = launch_angle_deg * Math.PI / 180;
+
+                const v0x = launch_v0 * Math.cos(launch_angle_rad);
+                const v0y = launch_v0 * Math.sin(launch_angle_rad);
+                let t = 0;
+                const dt = 0.012; 
+
+                const start_x_px = player.offsetLeft + player.clientWidth / 2;
+
+                function animate() {
+                    t += dt;
+                    const x_m = v0x * t;
+                    const y_m = PLAYER_HEIGHT + v0y * t - 0.5 * G * t * t;
+
+                    const ball_x_px = start_x_px + (x_m * PIXELS_PER_METER);
+                    const ball_y_px_from_bottom = y_m * PIXELS_PER_METER;
+
+                    ball.style.left = `${ball_x_px - ball.clientWidth / 2}px`;
+                    ball.style.bottom = `${ball_y_px_from_bottom - ball.clientHeight / 2}px`;
+
+                    if (y_m < 0 || x_m > x_distance + 2) {
+                        finalizeShot(false);
+                        return;
+                    }
+
+                    const hoop_center_x_m = x_distance;
+                    const hoop_center_y_m = HOOP_HEIGHT;
+                    const dist_to_hoop_x = Math.abs(x_m - hoop_center_x_m);
+                    const dist_to_hoop_y = Math.abs(y_m - hoop_center_y_m);
+
+                    if (dist_to_hoop_x < (HOOP_DIAMETER / 2) && dist_to_hoop_y < 0.1 && (v0y - G * t) < 0) {
+                        finalizeShot(true);
+                        return;
+                    }
+                    
+                    animationFrameId = requestAnimationFrame(animate);
+                }
+                animationFrameId = requestAnimationFrame(animate);
+            }
+
+            function finalizeShot(isBasket) {
+                if (animationFrameId) cancelAnimationFrame(animationFrameId);
+                isSimulating = false;
+                checkButton.disabled = false;
+                resetButton.disabled = false;
+                reportButton.disabled = false;
+
+                const user_answer = parseFloat(userInput.value) || 0;
+                let isCalcCorrect = false;
+                if (missionType === 'velocity') {
+                    isCalcCorrect = Math.abs(user_answer - correctAnswer) < 0.1;
+                } else {
+                    isCalcCorrect = Math.abs(user_answer - correctAnswer[0]) < 0.2 || Math.abs(user_answer - correctAnswer[1]) < 0.2;
+                }
+
+                if (isBasket && isCalcCorrect) {
+                    const points = x_distance > THREE_POINT_LINE ? 3 : 2;
+                    score += points;
+                    scoreVal.textContent = score;
+                    const message = points === 3 ? '¡TRIPLE!' : '¡CANASTA!';
+                    messageBox.innerHTML = `<p class="text-2xl">🏀 ${message} 🏀</p><p>¡+${points} PUNTOS!</p>`;
+                    messageBox.className = 'text-center font-bold p-3 rounded-md h-24 flex flex-col items-center justify-center bg-green-800 text-green-200';
+                } else {
+                    let correctAnswerText = '';
+                    if (missionType === 'velocity') {
+                        correctAnswerText = `La velocidad correcta era ${correctAnswer.toFixed(2)} m/s.`;
+                    } else {
+                        correctAnswerText = `Los ángulos correctos eran ${correctAnswer[0].toFixed(2)}° o ${correctAnswer[1].toFixed(2)}°.`;
+                    }
+                    messageBox.innerHTML = `<p>¡Oh, no! Fallaste el tiro.</p><p>${correctAnswerText}</p>`;
+                    messageBox.className = 'text-center font-bold p-3 rounded-md h-24 flex flex-col items-center justify-center bg-red-800 text-red-200';
+                }
+                
+                const historyEntry = {
+                    type: missionType,
+                    distance: x_distance,
+                    userAnswer: user_answer,
+                    isCorrect: isCalcCorrect,
+                    correctAnswer: correctAnswer,
+                    problemAngle: problem_angle,
+                    problemV0: problem_v0,
+                };
+                missionHistory.push(historyEntry);
+            }
+
+            function setupNewChallenge() {
+                if (isSimulating) return;
+                
+                missionType = Math.random() < 0.5 ? 'velocity' : 'angle';
+                x_distance = parseFloat((Math.random() * 8 + 3).toFixed(1));
+
+                if (missionType === 'velocity') {
+                    velocityP.style.display = 'none';
+                    angleP.style.display = 'block';
+                    questionText.textContent = '¿Qué velocidad inicial (v₀) necesitas para encestar?';
+                    userInput.placeholder = 'Velocidad en m/s';
+
+                    problem_angle = Math.floor(Math.random() * 21) + 45;
+                    problem_v0 = null;
+                    correctAnswer = calculateVelocity(x_distance, HOOP_HEIGHT, PLAYER_HEIGHT, problem_angle * Math.PI / 180);
+                    angleVal.textContent = problem_angle;
+
+                } else {
+                    angleP.style.display = 'none';
+                    velocityP.style.display = 'block';
+                    questionText.textContent = '¿Qué ángulo de tiro (θ) necesitas para encestar?';
+                    userInput.placeholder = 'Ángulo en grados';
+
+                    problem_v0 = parseFloat((Math.random() * 6 + 8).toFixed(1));
+                    problem_angle = null;
+                    correctAnswer = calculateAngle(x_distance, HOOP_HEIGHT, PLAYER_HEIGHT, problem_v0);
+                    velocityVal.textContent = problem_v0;
+                }
+
+                if (correctAnswer === null || (Array.isArray(correctAnswer) && (!isFinite(correctAnswer[0]) || correctAnswer[0] < 0))) {
+                    setupNewChallenge();
+                    return;
+                }
+
+                distanceVal.textContent = x_distance;
+                heightVal.textContent = PLAYER_HEIGHT;
+                hoopHeightVal.textContent = HOOP_HEIGHT;
+                userInput.value = '';
+                messageBox.innerHTML = '<p>Calcula y pulsa "Lanzar".</p>';
+                messageBox.className = 'text-center font-bold p-3 rounded-md h-24 flex items-center justify-center';
+                
+                court.style.width = `${(x_distance + 3) * PIXELS_PER_METER}px`;
+                player.style.left = `40px`;
+                
+                const hoop_x_px = 40 + x_distance * PIXELS_PER_METER;
+                hoop.style.left = `${hoop_x_px}px`;
+                hoop.style.bottom = `${HOOP_HEIGHT * PIXELS_PER_METER - hoop.clientHeight / 2}px`;
+                
+                const playerX_px = player.offsetLeft + player.clientWidth / 2;
+                ball.style.left = `${playerX_px - ball.clientWidth / 2}px`;
+                ball.style.bottom = `${PLAYER_HEIGHT * PIXELS_PER_METER - ball.clientHeight / 2}px`;
+
+                const three_point_line_x_px = hoop_x_px - THREE_POINT_LINE * PIXELS_PER_METER;
+                threePointLine.style.left = `${three_point_line_x_px}px`;
+                threePointLine.style.display = 'block';
+
+                courtContainer.scrollLeft = 0;
+            }
+
+            function generateReport() {
+                if (missionHistory.length === 0) {
+                    messageBox.innerHTML = '<p>Completa al menos un lanzamiento para generar un informe.</p>';
+                    return;
+                }
+                
+                let correctCount = 0;
+                missionHistory.forEach(m => { if (m.isCorrect) correctCount++; });
+                const errorCount = missionHistory.length - correctCount;
+                const generationTime = new Date().toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+                const scorePercentage = missionHistory.length > 0 ? ((correctCount / missionHistory.length) * 100).toFixed(1) : 0;
+
+                const qrText = `Jugador: ${studentName}\nAciertos: ${correctCount}\nErrores: ${errorCount}\nGenerado: ${generationTime}`;
+
+                QRCode.toDataURL(qrText, { errorCorrectionLevel: 'H', margin: 2 }, function (err, qrCodeDataUrl) {
+                    if (err) {
+                        console.error(err);
+                        messageBox.innerHTML = '<p>Error al generar el código QR.</p>';
+                        return;
+                    }
+
+                    const { jsPDF } = window.jspdf;
+                    const doc = new jsPDF();
+                    let y = 20;
+
+                    doc.setFontSize(18);
+                    doc.text(`Informe de Lanzamientos de ${studentName}`, 14, y);
+                    const qrSize = 30; // mm
+                    const qrX = 168; // mm
+                    const qrY = 15; // mm
+                    doc.addImage(qrCodeDataUrl, 'PNG', qrX, qrY, qrSize, qrSize);
+                    y += 20;
+
+                    doc.setFontSize(12);
+                    doc.text(`Puntuación Total: ${score} puntos`, 14, y);
+                    y += 7;
+                    doc.text(`Resumen: ${correctCount} de ${missionHistory.length} cálculos correctos (${scorePercentage}%)`, 14, y);
+                    y += 10;
+                    
+                    missionHistory.forEach((mission, index) => {
+                        if (y > 260) {
+                            doc.addPage(); 
+                            y = 20; 
+                        }
+                        doc.setLineWidth(0.5);
+                        doc.line(14, y, 196, y);
+                        y += 8;
+                        doc.setFontSize(11);
+                        const missionTitle = mission.type === 'velocity' ? 'Calcular Velocidad' : 'Calcular Ángulo';
+                        doc.text(`Lanzamiento ${index + 1}: ${missionTitle}`, 14, y);
+                        
+                        const resultText = mission.isCorrect ? 'Correcto' : 'Incorrecto';
+                        const color = mission.isCorrect ? [0, 128, 0] : [255, 0, 0];
+                        doc.setTextColor(...color);
+                        doc.text(resultText, 195, y, { align: 'right' });
+                        doc.setTextColor(0, 0, 0);
+                        y += 6;
+
+                        doc.setFontSize(10);
+                        const unit = mission.type === 'velocity' ? 'm/s' : '°';
+                        let correctAnswerText = '';
+                        let problemDataText = '';
+
+                        if (mission.type === 'velocity') {
+                            correctAnswerText = `${mission.correctAnswer.toFixed(2)} ${unit}`;
+                            problemDataText = `- Datos del problema: Distancia=${mission.distance.toFixed(2)}m, Ángulo=${mission.problemAngle.toFixed(1)}°`;
+                        } else {
+                            correctAnswerText = `${mission.correctAnswer[0].toFixed(2)}° o ${mission.correctAnswer[1].toFixed(2)}°`;
+                            problemDataText = `- Datos del problema: Distancia=${mission.distance.toFixed(2)}m, Vel.=${mission.problemV0.toFixed(1)}m/s`;
+                        }
+                        
+                        doc.text(problemDataText, 20, y);
+                        y += 5;
+                        doc.text(`- Tu cálculo: ${mission.userAnswer.toFixed(2)} ${unit}`, 20, y);
+                        y += 5;
+                        doc.text(`- Valor/es correcto/s: ${correctAnswerText}`, 20, y);
+                        y += 8;
+                    });
+                    
+                    doc.save(`informe-tiro-parabolico-${studentName.replace(/\s/g, '_')}.pdf`);
+                });
+            }
+
+            function initializeApp() {
+                const name = nameInput.value.trim();
+                if (name === '') {
+                    nameInput.classList.add('border-red-500', 'ring-red-500');
+                    nameInput.placeholder = "¡No te olvides de tu nombre!";
+                    return;
+                }
+                studentName = name;
+                missionHistory = [];
+                score = 0;
+                scoreVal.textContent = score;
+                nameModal.classList.add('hidden');
+                appContainer.classList.remove('hidden');
+                welcomeMessage.textContent = `¡A la cancha, ${studentName}! Demuestra tu puntería.`;
+                setupNewChallenge();
+            }
+
+            // --- EVENT LISTENERS ---
+            startButton.addEventListener('click', initializeApp);
+            nameInput.addEventListener('keypress', (e) => { if (e.key === 'Enter') initializeApp(); });
+            checkButton.addEventListener('click', runSimulation);
+            resetButton.addEventListener('click', setupNewChallenge);
+            reportButton.addEventListener('click', generateReport);
+            window.addEventListener('resize', setupNewChallenge);
+            
+            // Foco inicial
+            nameInput.focus();
+        })();
+    </script>
+</body>
+</html>
